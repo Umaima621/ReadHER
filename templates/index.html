@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReadHer: understand any document</title>
+<!-- Atkinson Hyperlegible was designed for low-vision readers -->
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* CHANGE HERE: the whole look lives in these variables.
+   violet = main colour, apricot = warm accent. Text/background contrast is kept high on purpose. */
+:root{--bg:#f5f1fb;--ink:#2a1b4d;--muted:#54457a;--card:#ffffff;--line:#d9cdf0;
+--violet:#6d3fc0;--deep:#3b1f7a;--apricot:#ffb88c;--apricot-soft:#fff4ec;--apricot-ink:#b4531a;--mark:#ffd9b8;
+--size:1.1rem;--space:1.6}
+body.dyslexia{--bg:#fbf6e4;--size:1.35rem;--space:2.1;letter-spacing:.06em;word-spacing:.16em}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Atkinson Hyperlegible",Verdana,sans-serif;font-size:var(--size);line-height:var(--space)}
+header{background:var(--deep);color:#fff;padding:2.6rem 1.2rem 3.6rem;border-radius:0 0 28px 28px}
+.wrap{max-width:46rem;margin:0 auto}
+h1{font-size:2.8rem;margin:0 0 .4rem;line-height:1.15}
+header p{margin:0;font-size:1.25rem;max-width:34rem;color:#efe8ff}
+.steps{display:flex;gap:.8rem;flex-wrap:wrap;margin:1.6rem 0 0;padding:0;list-style:none}
+.steps li{flex:1 1 11rem;background:rgba(255,255,255,.12);border-radius:14px;padding:.8rem 1rem;font-size:1rem;line-height:1.4}
+.steps b{display:inline-grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--apricot);color:var(--deep);margin-right:.5rem}
+main{padding:0 1.2rem 4rem;margin-top:-1.6rem}
+h2{font-size:1.35rem;margin:0 0 .6rem}
+section{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:1.3rem;margin-bottom:1.2rem}
+label{display:block;font-weight:700;margin:.9rem 0 .3rem}
+textarea,select,input[type=file],input[list]{width:100%;font:inherit;padding:.65rem;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+textarea{min-height:8rem}
+.row{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin-top:1rem}
+button{font:inherit;font-weight:700;padding:.7rem 1.3rem;border-radius:999px;border:2px solid var(--violet);background:var(--violet);color:#fff;cursor:pointer}
+button.secondary{background:#fff;color:var(--violet)}
+button.chip{padding:.35rem .9rem;font-size:.95rem;background:var(--apricot-soft);color:var(--apricot-ink);border-color:var(--apricot)}
+button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:4px solid #1d4ed8;outline-offset:2px}
+.toggle{display:flex;gap:.5rem;align-items:center;font-weight:400;margin:0}
+.toggle input{width:1.3rem;height:1.3rem;accent-color:var(--violet)}
+.try{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:.4rem}
+.try span{font-weight:700}
+#points-box{border-left:8px solid var(--apricot);background:var(--apricot-soft)}
+ul{padding-inline-start:1.3rem;margin:.4rem 0}
+#error{color:#9b1c1c;font-weight:700}
+#results[hidden]{display:none}
+button.small{padding:.3rem .9rem;font-size:.95rem}
+.count{font-size:.95rem;color:var(--muted)}
+.count.over{color:#9b1c1c;font-weight:700}
+.hint{margin:.3rem 0 .5rem;font-size:.95rem;color:var(--muted)}
+#sections h3{font-size:1.15rem;margin:1rem 0 .2rem;color:var(--deep)}
+details{margin-top:.5rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>ReadHer</h1>
+    <p>Confusing forms, notices and leaflets, made clear. In your language. Read aloud to you.</p>
+    <ol class="steps">
+      <li><b>1</b>Add a document</li>
+      <li><b>2</b>Get it in simple words</li>
+      <li><b>3</b>Listen to it</li>
+    </ol>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <h2>Your document</h2>
+    <div class="try">
+      <span>Try an example:</span>
+      <button class="chip" data-sample="medicine">Medicine leaflet</button>
+      <button class="chip" data-sample="school">School notice</button>
+      <button class="chip" data-sample="bill">Utility bill</button>
+    </div>
+    <label for="file">Upload a photo or PDF</label>
+    <input id="file" type="file" accept="image/*,.pdf">
+    <p class="hint">Up to 8 MB. If you add both a file and text, the file is used.</p>
+    <button id="clear-file" class="secondary small" hidden>Remove file</button>
+    <label for="text">Or paste the text</label>
+    <textarea id="text" placeholder="Paste a form, notice or medicine leaflet here"></textarea>
+    <div class="row" style="margin-top:.3rem;justify-content:space-between">
+      <span id="count" class="count">0 / 4,000</span>
+      <button id="clear-text" class="secondary small">Clear text</button>
+    </div>
+    <label for="language">Explain in</label>
+    <input id="language" list="languages" maxlength="40" autocomplete="off" placeholder="English">
+    <datalist id="languages"><option value="Afrikaans"><option value="Amharic"><option value="Arabic"><option value="Bengali"><option value="Bulgarian"><option value="Burmese"><option value="Croatian"><option value="Czech"><option value="Danish"><option value="Dutch"><option value="English"><option value="Filipino"><option value="Finnish"><option value="French"><option value="German"><option value="Greek"><option value="Gujarati"><option value="Hausa"><option value="Hebrew"><option value="Hindi"><option value="Hungarian"><option value="Indonesian"><option value="Italian"><option value="Japanese"><option value="Kannada"><option value="Khmer"><option value="Korean"><option value="Malay"><option value="Malayalam"><option value="Marathi"><option value="Nepali"><option value="Norwegian"><option value="Pashto"><option value="Persian"><option value="Polish"><option value="Portuguese"><option value="Punjabi"><option value="Romanian"><option value="Russian"><option value="Serbian"><option value="Simplified Chinese"><option value="Sinhala"><option value="Somali"><option value="Spanish"><option value="Swahili"><option value="Swedish"><option value="Tamil"><option value="Telugu"><option value="Thai"><option value="Traditional Chinese"><option value="Turkish"><option value="Ukrainian"><option value="Urdu"><option value="Vietnamese"><option value="Yoruba"><option value="Zulu"></datalist>
+    <p class="hint">Choose from the list, or type any language.</p>
+    <div class="row">
+      <button id="go">Make it simple</button>
+      <button id="reset" class="secondary">Start over</button>
+      <label class="toggle"><input id="dys" type="checkbox"> Easy-reading mode</label>
+    </div>
+    <p id="error" role="alert"></p>
+  </section>
+
+  <div id="results" hidden>
+    <section id="points-box">
+      <h2>Key points</h2>
+      <ul id="points"></ul>
+    </section>
+    <section>
+      <h2>In simple words</h2>
+      <p id="simple"></p>
+      <div id="sections"></div>
+      <div class="row">
+        <button id="play">Read aloud</button>
+        <button id="stop" class="secondary">Stop</button>
+        <label class="toggle" for="rate">Speed
+          <input id="rate" type="range" min="0.6" max="1.4" step="0.1" value="0.9"></label>
+      </div>
+      <details><summary>Show original text</summary><p id="original"></p></details>
+    </section>
+  </div>
+  <p style="color:var(--muted);font-size:.95rem">Your documents are not saved. Nothing is stored after you close this page.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// Example documents: clicking a chip fills the text box (CHANGE HERE to add your own)
+const SAMPLES = {
+  medicine: "Paracetamol 500 mg Tablets. Adults and children over 12 years: take 1 to 2 tablets every 4 to 6 hours as needed. Do not take more than 8 tablets in 24 hours. Do not use with other products containing paracetamol. Contraindicated in patients with severe hepatic impairment. Discontinue use and consult a physician if symptoms persist for more than 3 days or if fever exceeds 39 degrees Celsius. Store below 25 degrees Celsius, away from children.",
+  school: "Dear Parents and Guardians, the annual examination fee of Rs. 4,500 per student must be deposited at the school accounts office no later than 20 December 2026. Students whose fees remain outstanding after this date will not be issued admit cards. Fee concessions may be requested in writing to the Principal's office before 15 December 2026, accompanied by a copy of the guardian's income certificate.",
+  bill: "Notice of Payment Due: Your outstanding balance of Rs. 8,230 for the billing period of October 2026 is payable by 25 December 2026. Failure to remit payment by the due date will result in a late surcharge of 10% and may lead to disconnection of service after 7 days' written notice. Payments may be made at any designated bank branch or through the official mobile application."
+};
+document.querySelectorAll(".chip").forEach(b => b.addEventListener("click", () => {
+  $("text").value = SAMPLES[b.dataset.sample];
+  $("file").value = "";
+  $("clear-file").hidden = true;
+  updateCount();
+  $("text").focus();
+}));
+
+// Easy-reading mode: just switches a CSS class on <body> (see body.dyslexia above)
+$("dys").addEventListener("change", e => document.body.classList.toggle("dyslexia", e.target.checked));
+
+// Text limit, counter and clear buttons (CHANGE HERE: keep MAX_CHARS the same as in the Python file)
+const MAX_CHARS = 4000, MAX_MB = 8;
+function updateCount() {
+  const n = $("text").value.length;
+  $("count").textContent = n.toLocaleString() + " / " + MAX_CHARS.toLocaleString();
+  $("count").classList.toggle("over", n > MAX_CHARS);
+  $("go").disabled = n > MAX_CHARS;
+  if (n > MAX_CHARS) $("error").textContent = "Too long. Please remove " + (n - MAX_CHARS) + " characters.";
+  else if ($("error").textContent.startsWith("Too long")) $("error").textContent = "";
+}
+$("text").addEventListener("input", updateCount);
+$("clear-text").addEventListener("click", () => { $("text").value = ""; updateCount(); $("text").focus(); });
+$("file").addEventListener("change", () => {
+  const f = $("file").files[0];
+  if (f && f.size > MAX_MB * 1024 * 1024) {
+    $("file").value = "";
+    $("error").textContent = "That file is bigger than " + MAX_MB + " MB. Please choose a smaller one.";
+  }
+  $("clear-file").hidden = !$("file").files[0];
+});
+$("clear-file").addEventListener("click", () => { $("file").value = ""; $("clear-file").hidden = true; });
+$("reset").addEventListener("click", () => {
+  speechSynthesis.cancel();
+  $("text").value = ""; $("file").value = ""; $("clear-file").hidden = true;
+  $("error").textContent = ""; $("results").hidden = true; updateCount();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+// Step 1: send the document to our server
+$("go").addEventListener("click", async () => {
+  $("error").textContent = "";
+  const form = new FormData();
+  form.append("language", $("language").value.trim() || "English");
+  form.append("text", $("text").value);
+  if ($("file").files[0]) form.append("file", $("file").files[0]);
+
+  $("go").disabled = true; $("go").textContent = "Working...";
+  try {
+    const res = await fetch("/simplify", { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Something went wrong.");
+    show(data);
+  } catch (err) {
+    $("error").textContent = err.message;
+  } finally {
+    $("go").disabled = false; $("go").textContent = "Make it simple";
+    updateCount();
+  }
+});
+
+// Step 2: show the answer (textContent keeps it safe from injected HTML)
+let spoken = "";   // the text that "Read aloud" speaks
+let voiceLang = "en-US";
+const makeLi = t => { const li = document.createElement("li"); li.textContent = t; return li; };
+
+function show(data) {
+  const sections = data.sections || [];
+  // The AI tells us the language's voice code and whether it is written right to left
+  const dir = data.right_to_left === true ? "rtl" : "ltr";
+  voiceLang = data.language_code || "en-US";
+  ["simple", "original", "points", "sections"].forEach(id => { $(id).dir = dir; });
+  $("simple").textContent = data.simple_text;
+  $("original").textContent = data.original_text;
+  $("points").replaceChildren(...(data.key_points || []).map(makeLi));
+  $("sections").replaceChildren(...sections.map(s => {
+    const box = document.createElement("div");
+    const h3 = document.createElement("h3"); h3.textContent = s.heading;
+    const ul = document.createElement("ul"); ul.replaceChildren(...(s.points || []).map(makeLi));
+    box.append(h3, ul);
+    return box;
+  }));
+  spoken = [data.simple_text, ...sections.flatMap(s => [s.heading + ".", ...(s.points || [])])].join(" ");
+  $("results").hidden = false;
+  $("results").scrollIntoView({ behavior: "smooth" });
+}
+
+// Step 3: read aloud with the browser's built-in voice (no server needed)
+$("play").addEventListener("click", () => {
+  speechSynthesis.cancel();
+  const say = new SpeechSynthesisUtterance(spoken);
+  say.lang = voiceLang;
+  say.rate = parseFloat($("rate").value);
+  speechSynthesis.speak(say);
+});
+$("stop").addEventListener("click", () => speechSynthesis.cancel());
+</script>
+</body>
+</html>
